@@ -1,0 +1,107 @@
+* { box-sizing:border-box }
+:root {
+  font: 14px 'Inter Variable',system-ui,sans-serif;
+  color:#22241f;
+  background:#f8f9f6;
+  --line:#e2e4dd;
+  --amber:#ffd257;
+}
+body,h1,h2 { margin:0 }
+#root { height:100vh; height:100dvh; display:flex; flex-direction:column }
+header { background:white; border-bottom:1px solid var(--line) }
+.bar,main { width:min(93%,1440px); margin:auto }
+.bar,h1,.toolbar,.nav,.saving,button,.picker,.toggle,.dates,.totals>div,thead div { display:flex; align-items:center }
+.bar { min-height:74px; gap:24px }
+h1 { margin-right:auto; gap:10px; font-size:1.55rem; letter-spacing:-.055em; font-weight:750 }
+.saving { color:#65695f; gap:7px; font-size:.9rem }
+button,select,input,textarea { font:inherit; color:inherit }
+button,select,input { cursor:pointer }
+button,select,input[type=date] { background:white; border:1px solid #d9dbd3; border-radius:9px; height:38px; padding:0 14px; font-weight:550; font-size:.96rem }
+button { gap:9px; justify-content:center }
+button:hover,select:hover { background:#f1f2ed }
+button:focus-visible,select:focus-visible,input:focus-visible,.grid:focus-visible { outline:2px solid #955a00; outline-offset:2px; z-index:4 }
+.export { background:#242621; border-color:#242621; color:white; padding:0 16px }
+.export:hover { background:#42443f }
+main { flex:1; min-height:0; display:flex; flex-direction:column; gap:20px; padding:28px 0 }
+.toolbar { gap:20px; flex-wrap:wrap }
+h2 { font-size:1.75rem; font-weight:670; letter-spacing:-.045em }
+.nav button { border-radius:0; margin-left:-1px }
+.nav button:first-child { border-radius:9px 0 0 9px; padding:0 9px }
+.nav button:last-child { border-radius:0 9px 9px 0; padding:0 9px }
+.toggle { margin-left:auto; gap:9px; font-weight:500; cursor:pointer; font-size:.95rem }
+.toggle input { appearance:none; background:#c5c9c0; width:36px; height:21px; margin:0; border-radius:18px; padding:3px }
+.toggle input:before { content:''; display:block; background:white; height:15px; width:15px; border-radius:50%; box-shadow:0 1px 3px #0003 }
+.toggle input:checked { background:var(--amber) }
+.toggle input:checked:before { transform:translateX(15px); background:#252720 }
+.picker { position:relative }
+.picker svg { position:absolute; pointer-events:none; left:13px }
+.picker svg:last-child { left:auto; right:11px }
+select { appearance:none; padding:0 34px 0 39px }
+.dates { flex-wrap:wrap; gap:10px; justify-content:flex-end; font-size:.9rem }
+.dates input { padding:0 7px; margin-left:3px }
+.used { --ink:#137655; --soft:#e5f6ed; --accent:#bce9d2 }
+.wasted { --ink:#bd4237; --soft:#ffede9; --accent:#ffd1c9 }
+.neutral { --ink:#525e72; --soft:#edf0f5; --accent:#d6deeb }
+.totals { display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
+.totals>div { border-radius:13px; background:var(--soft); gap:12px; padding:17px 21px; color:var(--ink); font-weight:600; font-size:1.05rem }
+.totals span { display:grid; place-items:center; width:33px; height:33px; background:var(--accent); border-radius:50% }
+strong { margin-left:auto; font-weight:675; font-size:1.65rem; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
+strong small { font-size:1rem; font-weight:550 }
+.grid { flex:1; min-height:180px; overflow:auto; border:1px solid #dadcd4; background:white; border-radius:14px; box-shadow:0 2px 6px #29281006; scroll-padding:55px 0 0 96px }
+table { border-spacing:0; width:100%; table-layout:fixed }
+th,td { padding:0; border-bottom:1px solid var(--line); border-right:1px solid var(--line) }
+tr>:last-child { border-right:none }
+th { background:#f4f5f0; position:sticky; font-weight:600 }
+thead th { top:0; z-index:2 }
+thead div { justify-content:center; gap:8px; min-height:51px; flex-wrap:wrap }
+tr>th:first-child { width:96px; left:0; font-size:.9rem; color:#61665d }
+thead th:first-child { z-index:3 }
+.today { background:#fff5d2; box-shadow:inset 0 3px var(--amber) }
+.today span { border-radius:6px; background:var(--amber); font-size:.75rem; padding:3px 7px }
+tbody th { background:#fafbf8; font-weight:500; vertical-align:top; padding-top:15px; z-index:1 }
+td { vertical-align:top; height:1px }
+.slot { display:flex; background:var(--soft,white); min-height:84px; height:100%; position:relative }
+.slot+.slot { border-top:1px dashed #c4c8bd }
+.slot:has(small) { height:50% }
+.slot small { position:absolute; top:7px; left:14px; color:#676960; pointer-events:none }
+.slot small+textarea { padding-top:25px }
+textarea { flex:1; min-width:0; border:0; background:transparent; resize:none; padding:13px 14px; line-height:1.5 }
+textarea::placeholder { color:transparent }
+.slot:hover textarea::placeholder,textarea:focus::placeholder { color:#74766d }
+textarea:focus { outline:0 }
+.slot:focus-within { box-shadow:inset 0 0 0 2px #dc9b09 }
+.marks { display:flex; flex-direction:column; justify-content:center; padding:5px 8px 5px 0; gap:1px }
+.marks button { width:25px; height:24px; padding:0; border:0; border-radius:6px; color:var(--ink); background:transparent }
+.marks button:hover { background:var(--accent) }
+.marks button[aria-pressed=true] { color:white; background:var(--ink) }
+.sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
+[role=alert] { color:#a23421 }
+@media(max-width:760px) {
+  main,.bar { width:94% }
+  .bar { min-height:62px; gap:10px }
+  .saving { display:none }
+  h1 { font-size:1.3rem; gap:7px }
+  h1 img { width:31px; height:31px }
+  main { gap:13px; padding:16px 0 }
+  .toolbar { gap:12px 6px; justify-content:space-between }
+  h2 { font-size:1.3rem }
+  .toggle { margin-left:0 }
+  .nav button,.export { padding:0 10px }
+  .totals { gap:6px }
+  .totals>div { padding:10px; gap:5px; font-size:.87rem; flex-wrap:wrap; border-radius:10px }
+  .totals span { width:20px; height:20px }
+  .totals svg { width:13px }
+  strong { width:100%; font-size:1.35rem }
+  tr>th:first-child { width:75px; font-size:.81rem }
+  textarea { font-size:16px }
+  .dates { justify-content:flex-start }
+}
+@media(pointer:coarse) {
+  .marks button { width:34px; height:32px; background:var(--soft) }
+  .marks { gap:3px }
+  .slot { min-height:112px }
+}
+@media(forced-colors:active) {
+  .toggle input { appearance:auto }
+  .marks button[aria-pressed=true], .slot:focus-within { outline:2px solid Highlight }
+}

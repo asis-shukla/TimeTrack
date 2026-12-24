@@ -1,0 +1,73 @@
+import {test,expect} from '@playwright/test'
+import {readFile} from 'node:fs/promises'
+
+test.beforeEach(async ({page})=>{
+  await page.clock.setFixedTime(new Date(2026,11,24,12,15))
+  await page.goto('/')
+  await expect(page.locator('.grid')).toBeVisible()
+})
+
+test('past and future notes, marks, split hours and full export', async ({page})=>{
+  const row = page.locator('tbody tr').nth(6)
+  const slot = row.locator('td').first()
+  await expect.poll(async()=> Math.round((await row.boundingBox())!.y-(await page.locator('thead th').first().boundingBox())!.y-(await page.locator('thead th').first().boundingBox())!.height)).toBe(0)
+  await page.screenshot({path:'test-results/desktop.png'})
+  await slot.locator('textarea').fill('Design')
+  await expect(page.getByText('Saved locally')).toBeVisible()
+  await page.reload()
+  await expect(slot.locator('textarea')).toHaveValue('Design')
+  const used = slot.getByTitle('Used')
+  await used.click()
+  await expect(page.locator('.totals .used strong')).toHaveText('1 h')
+  await used.click()
+  await expect(page.locator('.totals .used strong')).toHaveText('0 h')
+  await used.click()
+  const toggle = page.getByRole('checkbox')
+  await toggle.check()
+  const later = page.locator('tbody tr').nth(13).locator('td').first()
+  await expect(later.locator('textarea')).toHaveValue('Design')
+  await later.locator('textarea').fill('Break')
+  await later.getByTitle('Neutral').click()
+  await toggle.uncheck()
+  await expect(slot.locator('textarea')).toHaveCount(2)
+  await expect(page.locator('.totals .neutral strong')).toHaveText('0.5 h')
+  await page.getByLabel('View').selectOption('Today')
+  const future = page.locator('tbody tr').nth(12)
+  await expect(future.locator('button')).toHaveCount(0)
+  await future.locator('textarea').fill('Plan')
+  const download = page.waitForEvent('download')
+  await page.getByText('Export JSON').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('timetrack-2026-12-24.json')
+  const data = JSON.parse(await readFile(await file.path(),'utf8'))
+  expect(data.entries).toHaveLength(4)
+  expect(data.entries[1]).toEqual({date:'2026-12-22',start:'06:30',minutes:30,text:'Break',status:'neutral'})
+  expect(data.entries[3].status).toBeNull()
+})
+
+test('view ranges and navigation', async ({page})=>{
+  const view = page.getByLabel('View')
+  const headers = page.locator('thead th')
+  await expect(headers.nth(1)).toContainText('Dec 22')
+  await page.getByLabel('Previous period').click()
+  await expect(headers.nth(1)).toContainText('Dec 19')
+  await page.getByRole('button',{name:'Today',exact:true}).click()
+  for(const [name,count] of [['Work week',5],['Week',7],['Dates',7]] as const) {
+    await view.selectOption(name)
+    await expect(headers).toHaveCount(count+1)
+    await expect(headers.nth(1)).toContainText(name==='Dates'?'Dec 18':'Dec 21')
+  }
+  await page.getByLabel('From').fill('2026-12-26')
+  await expect(page.locator('input[type=date]').last()).toHaveValue('2026-12-26')
+  await page.locator('input[type=date]').last().fill('2027-02-15')
+  await expect(headers).toHaveCount(32)
+})
+
+test('narrow screen starts on today', async ({page})=>{
+  await page.setViewportSize({width:375,height:812})
+  await page.reload()
+  await expect(page.getByLabel('View')).toHaveValue('Today')
+  await expect(page.locator('.grid')).toBeVisible()
+  await page.screenshot({path:'test-results/mobile.png'})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375)
+})
