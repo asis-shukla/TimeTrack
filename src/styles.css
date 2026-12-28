@@ -10,7 +10,7 @@ body,h1,h2 { margin:0 }
 #root { height:100vh; height:100dvh; display:flex; flex-direction:column }
 header { background:white; border-bottom:1px solid var(--line) }
 .bar,main { width:min(93%,1440px); margin:auto }
-.bar,h1,.toolbar,.nav,.saving,button,.picker,.toggle,.dates,.totals>div,thead div { display:flex; align-items:center }
+.bar,h1,.toolbar,.nav,.saving,button,.picker,.dates,.totals>div,thead div { display:flex; align-items:center }
 .bar { min-height:74px; gap:24px }
 h1 { margin-right:auto; gap:10px; font-size:1.55rem; letter-spacing:-.055em; font-weight:750 }
 .saving { color:#65695f; gap:7px; font-size:.9rem }
@@ -28,12 +28,7 @@ h2 { font-size:1.75rem; font-weight:670; letter-spacing:-.045em }
 .nav button { border-radius:0; margin-left:-1px }
 .nav button:first-child { border-radius:9px 0 0 9px; padding:0 9px }
 .nav button:last-child { border-radius:0 9px 9px 0; padding:0 9px }
-.toggle { margin-left:auto; gap:9px; font-weight:500; cursor:pointer; font-size:.95rem }
-.toggle input { appearance:none; background:#c5c9c0; width:36px; height:21px; margin:0; border-radius:18px; padding:3px }
-.toggle input:before { content:''; display:block; background:white; height:15px; width:15px; border-radius:50%; box-shadow:0 1px 3px #0003 }
-.toggle input:checked { background:var(--amber) }
-.toggle input:checked:before { transform:translateX(15px); background:#252720 }
-.picker { position:relative }
+.picker { position:relative; margin-left:auto }
 .picker svg { position:absolute; pointer-events:none; left:13px }
 .picker svg:last-child { left:auto; right:11px }
 select { appearance:none; padding:0 34px 0 39px }
@@ -63,10 +58,6 @@ thead th:first-child { z-index:3 }
 tbody th { background:#fafbf8; font-weight:500; vertical-align:top; padding-top:15px; z-index:1 }
 td { vertical-align:top; height:1px }
 .slot { display:flex; background:var(--soft,white); min-height:84px; height:100%; position:relative }
-.slot+.slot { border-top:1px dashed #c4c8bd }
-.slot:has(small) { height:50% }
-.slot small { position:absolute; top:7px; left:14px; color:#676960; pointer-events:none }
-.slot small+textarea { padding-top:25px }
 textarea { flex:1; min-width:0; border:0; background:transparent; resize:none; padding:13px 14px; line-height:1.5 }
 textarea::placeholder { color:transparent }
 .slot:hover textarea::placeholder,textarea:focus::placeholder { color:#74766d }
@@ -87,7 +78,6 @@ textarea:focus { outline:0 }
   main { gap:13px; padding:16px 0 }
   .toolbar { gap:12px 6px; justify-content:space-between }
   h2 { font-size:1.3rem }
-  .toggle { margin-left:0 }
   .nav button,.export { padding:0 10px }
   .totals { gap:6px }
   .totals>div { padding:10px; gap:5px; font-size:.87rem; flex-wrap:wrap; border-radius:10px }
@@ -104,6 +94,19 @@ textarea:focus { outline:0 }
   .slot { min-height:112px }
 }
 @media(forced-colors:active) {
-  .toggle input { appearance:auto }
   .marks button[aria-pressed=true], .slot:focus-within { outline:2px solid Highlight }
 }
+
+.copy { align-self:flex-start; margin:6px 4px 0 0; width:32px; height:32px; padding:0; color:#52584e; background:transparent; border:none }
+@media (hover:hover) and (pointer:fine) {
+  .slot:not(:hover):not(:focus-within) .copy { opacity:0 }
+}
+td { position:relative }
+.destination { position:absolute; inset:0; width:100%; height:100%; background:transparent; border:0; border-radius:0 }
+.destination:disabled { cursor:not-allowed; background:#eceee980 }
+.preview .destination,.destination:enabled:hover { background:#ffd25750 }
+.origin .destination { box-shadow:inset 0 0 0 3px #ba7900; background:#ffd25733 }
+.destination:focus-visible { outline-offset:-3px; z-index:auto }
+.slot :disabled { opacity:1 }
+.copy-bar { display:flex; gap:8px; align-items:center; justify-content:center; font-size:.95rem }
+.copy-bar button { flex-shrink:0 }

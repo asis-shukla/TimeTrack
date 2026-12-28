@@ -29,7 +29,7 @@ There is one screen.
 
 ```
 +------------------------------------------------------------------+
-| TimeTrack   [View v] [<] [Today] [>]  [ ] 30 min  [Export JSON]  |
+| TimeTrack   [View v] [<] [Today] [>]  [Export JSON]  |
 | [Used 0 h] [Wasted 0 h] [Neutral 0 h]                            |
 +--------+------------------+------------------+-------------------+
 | Time   | Tue, 22 Dec      | Wed, 23 Dec      | Thu, 24 Dec       |
@@ -67,11 +67,10 @@ In the app, the three mark buttons are stacked vertically at the right of each c
 
 ### 3.3 Slot size
 
-- **S1:** Slots are 1 hour by default.
-- **S2:** The "30 min slots" checkbox switches to half-hour slots.
-- **S3:** Typing in or marking a 1-hour slot applies to both of its halves.
-- **S4:** In 1-hour mode, if the two halves differ in note or mark, both are shown inside that hour.
-- **S5:** Changing slot size never changes or deletes data.
+- **S1:** Each day has 48 independently editable 30-minute slots.
+- **S2:** Select Copy in a populated slot, then select the last slot to include. The range runs in either direction across dates. Hover or focus previews the range. Cancel or Escape exits selection.
+- **S3:** Copy replaces notes and marks in the range. Only notes can be copied to unfinished slots. Ask once before copying if any destination contains a note or mark. Otherwise copy immediately, regardless of duration.
+- **S4:** Undo restores the previous entries until dismissed, another edit is made or the page reloads.
 
 ### 3.4 Notes and marks
 
@@ -82,7 +81,7 @@ In the app, the three mark buttons are stacked vertically at the right of each c
 | Neutral | – | Grey | Sleep, meals, breaks and similar |
 
 - **M1:** Any slot, past or future, accepts a text note.
-- **M2:** Mark buttons appear only after the slot has ended. For a combined 1-hour slot, the whole hour must have ended.
+- **M2:** Mark buttons appear only after the slot has ended.
 - **M3:** A slot has at most one mark. Pressing the active mark again clears it.
 - **M4:** A note without a mark, or a mark without a note, is allowed.
 - **M5:** Past notes and marks can be changed at any time.
@@ -98,7 +97,7 @@ In the app, the three mark buttons are stacked vertically at the right of each c
 
 - **P1:** Every change is saved automatically. There is no Save button.
 - **P2:** An entry with no note and no mark is deleted from storage.
-- **P3:** The view, selected date, date range and slot size are not remembered after a reload.
+- **P3:** The view, selected date and date range are not remembered after a reload.
 
 ### 3.7 JSON export
 
@@ -139,6 +138,8 @@ In the app, the three mark buttons are stacked vertically at the right of each c
 | `text` | string | The user's note |
 | `status` | optional | `used`, `wasted` or `neutral` |
 
+Manual edits and range copies use the same record format. A range copy saves one record per populated half-hour in a single transaction.
+
 ## 5. Technical design
 
 **Stack:** React 18.3.1, TypeScript 5.6.3, Vite 5.4.11 and the browser's IndexedDB API, with no storage library.
@@ -172,7 +173,6 @@ All entries are loaded into memory at startup. A change updates the screen first
 - Clearing site data deletes all entries. An export cannot be loaded back.
 - Data is separate for each browser, profile and site address, including the port.
 - Two open tabs do not sync, and one can overwrite the other's changes.
-- In 1-hour mode, editing the second half of a split hour until it matches the first combines them and can drop keyboard focus.
 - In the Dates view, a range over 31 days shows only the first 31, although the To field keeps the later date.
 
 ## 9. Acceptance tests
@@ -184,8 +184,8 @@ All entries are loaded into memory at startup. A change updates the screen first
 | 3 | Look at a future slot | It accepts text and has no mark buttons |
 | 4 | Mark an ended slot as used | It turns green and the Used total rises |
 | 5 | Press the same mark again | The mark is cleared |
-| 6 | Turn on 30 min slots | Each hour becomes two slots with the same content |
-| 7 | Change one half, then turn the toggle off | That hour shows both halves |
+| 6 | Open the grid | Each hour has two 30-minute rows |
+| 7 | Edit one half-hour | The adjacent slot stays unchanged |
 | 8 | Select each view | The days match section 3.1 |
 | 9 | Export JSON | A file downloads containing all entries |
 

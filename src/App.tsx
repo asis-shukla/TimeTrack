@@ -1,8 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Database, Download, Minus, X } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Database, Download, Minus, Undo2, X } from 'lucide-react'
 import { asDate, daysFor, ended, localDay, shift, timeLabel, title, views, type View } from './dates'
 import { exportLog, key, openLog, save, type Entries, type Entry, type Status } from './db'
 
+const step = 30
+// Count calendar slots independently of daylight saving changes.
+const perDay = 1440/step
+const slotNumber = (date:string,start:number) => Date.parse(date+'T00:00:00Z')/86400000*perDay + start/step
 const marks = [
   {id:'used', name:'Used', Icon:Check},
   {id:'wasted', name:'Wasted', Icon:X},
@@ -10,20 +14,28 @@ const marks = [
 ] as const
 const dateLabel = new Intl.DateTimeFormat(undefined, {weekday:'short', month:'short', day:'numeric'})
 const recent = (day:string) => ({from:shift(day,-6),to:day})
-type Change = (date:string,start:number,length:number,patch:Partial<Pick<Entry,'text'|'status'>>) => void
+type Change = (date:string,start:number,patch:Partial<Pick<Entry,'text'|'status'>>) => void
 
-const Slot = memo(function Slot({date,start,length,entry,finished,split,change}:{
-  date:string, start:number, length:number, entry?:Entry, finished:boolean, split:boolean, change: Change
+function slotEntry(date:string,start:number,text:string,status?:Status):Entry {
+  const entry:Entry = {id:key(date,start),date,start,text}
+  if (status) entry.status = status
+  return entry
+}
+
+const Slot = memo(function Slot({date,start,entry,finished,change,selecting,onCopy}:{
+  date:string, start:number, entry?:Entry, finished:boolean, change: Change
+  selecting:boolean, onCopy:(entry:Entry)=>void
 }) {
   const label = dateLabel.format(asDate(date)) + ' ' + timeLabel(start)
   const status = entry?.status
   return <div className={'slot ' + (status ?? '')}>
-    {split && <small>{timeLabel(start)}</small>}
-    <textarea aria-label={'Note for '+label} placeholder="Add a note…"
-      value={entry?.text ?? ''} onChange={e => change(date,start,length,{text:e.target.value})}/>
+    <textarea disabled={selecting} aria-label={'Note for '+label} placeholder="Add a note…"
+      value={entry?.text ?? ''} onChange={e => change(date,start,{text:e.target.value})}/>
+    {entry && !selecting && <button className="copy" title="Copy to range" aria-label={'Copy from '+label}
+      onClick={() => onCopy(entry)}><Copy size={16}/></button>}
     {finished && <div className="marks">{marks.map(({id,name,Icon}) =>
-      <button key={id} className={id} title={name} aria-label={name+' for '+label}
-        aria-pressed={status===id} onClick={() => change(date,start,length,{status:status===id?undefined:id})}>
+      <button disabled={selecting} key={id} className={id} title={name} aria-label={name+' for '+label}
+        aria-pressed={status===id} onClick={() => change(date,start,{status:status===id?undefined:id})}>
         <Icon size={15} strokeWidth={2.5}/>
       </button>)}</div>}
   </div>
@@ -35,8 +47,20 @@ export default function App() {
   const [view,setView] = useState<View>(() => window.innerWidth < 700 ? 'Today':'3 days')
   const [selected,setSelected] = useState(today)
   const [range,setRange] = useState(() => recent(today))
-  const [half,setHalf] = useState(false)
   const [entries,setEntries] = useState<Entries>(new Map())
+  const [source,setSource] = useState<Entry>()
+  const [target,setTarget] = useState<number>()
+  const [undo,setUndo] = useState<{before:Entries,ids:string[]}>()
+  const origin = source && slotNumber(source.date,source.start)
+  useEffect(() => {
+    if (!source) return
+    grid.current?.querySelector<HTMLButtonElement>('.origin .destination')?.focus({preventScroll:true})
+    function escape(event:KeyboardEvent) {
+      if (event.key==='Escape') setSource(undefined)
+    }
+    window.addEventListener('keydown',escape)
+    return () => window.removeEventListener('keydown',escape)
+  },[source])
   const [ready,setReady] = useState(false)
   const [pending,setPending] = useState(0)
   const [error,setError] = useState('')
@@ -44,7 +68,6 @@ export default function App() {
   const db = useRef<IDBDatabase>()
   const latest = useRef(entries)
   const days = useMemo(() => daysFor(view,selected,range),[view,selected,range])
-  const step = half ? 30 : 60
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()),30000)
@@ -62,26 +85,64 @@ export default function App() {
     if (!node) return
     const rows = node.querySelectorAll('tbody tr')
     node.scrollTop = rows[360/step].getBoundingClientRect().top - rows[0].getBoundingClientRect().top
-  },[step,ready])
-  useLayoutEffect(() => { if(grid.current) grid.current.scrollLeft = 0 },[days])
+  },[ready])
+  useLayoutEffect(() => {
+    setTarget(undefined)
+    if(grid.current) grid.current.scrollLeft = 0
+  },[days])
+  useLayoutEffect(() => { if (!source) setTarget(undefined) },[source])
 
-  const change = useMemo<Change>(() => (date,start,length,patch) => {
-    const next = new Map(latest.current)
-    const ids = []
-    for(let minute=start;minute<start+length;minute+=30) {
-      const id = key(date,minute)
-      ids.push(id)
-      const entry = {...(next.get(id) ?? {id,date,start:minute,text:''}), ...patch}
-      if(entry.text || entry.status) next.set(id,entry)
-      else next.delete(id)
-    }
+  function commit(next:Entries,ids:string[]) {
     latest.current = next
     setEntries(next)
     setPending(n => n+1)
     save(db.current!,next,ids)
       .catch(() => setError('Your last change was not saved. Export your data, then reload.'))
       .finally(() => setPending(n => n-1))
+  }
+
+  const change = useMemo<Change>(() => (date,start,patch) => {
+    const next = new Map(latest.current)
+    const id = key(date,start)
+    const {text='',status} = {...next.get(id), ...patch}
+    const entry = slotEntry(date,start,text,status)
+    if(entry.text || entry.status) next.set(id,entry)
+    else next.delete(id)
+    setUndo(undefined)
+    commit(next,[id])
   },[])
+
+  function fill(end:number) {
+    if (!source || origin===undefined) return
+    const count = Math.abs(end-origin)
+    const before = latest.current
+    const next = new Map(before)
+    const ids:string[] = []
+    let occupied = 0
+    const direction = Math.sign(end-origin)
+    const current = new Date()
+    for (let i=1;i<=count;i++) {
+      const offset = source.start/step + i*direction
+      const date = shift(source.date,Math.floor(offset/perDay))
+      const start = ((offset%perDay+perDay)%perDay)*step
+      const status = ended(date,start+step,current) ? source.status : undefined
+      if (!source.text && !status) continue
+      const entry = slotEntry(date,start,source.text,status)
+      const existing = before.get(entry.id)
+      if (existing?.text || existing?.status) occupied++
+      next.set(entry.id,entry)
+      ids.push(entry.id)
+    }
+    if (occupied) {
+      const slots = occupied===1 ? '1 slot' : `${occupied} slots`
+      if (!window.confirm(`Overwrite existing notes or marks in ${slots}?`)) return
+    }
+    setSource(undefined)
+    if (ids.length) {
+      setUndo({before,ids})
+      commit(next,ids)
+    }
+  }
 
   function move(direction:number) {
     const count = direction * (view==='Work week' ? 7 : days.length)
@@ -98,16 +159,18 @@ export default function App() {
   }
 
   function cell(day:string,start:number) {
-    const first = entries.get(key(day,start))
-    const second = entries.get(key(day,start+30))
-    const split = !half && ((first?.text ?? '') !== (second?.text ?? '') || first?.status !== second?.status)
-    return <td key={day}>
-      {(split ? [first,second] : [first]).map((entry,i) => {
-        const minute = start+i*30
-        const length = split ? 30 : step
-        return <Slot key={minute} date={day} start={minute} length={length} entry={entry}
-          split={split} finished={ended(day,minute+length,now)} change={change}/>
-      })}
+    const index = slotNumber(day,start)
+    const preview = origin!==undefined && target!==undefined &&
+      index>=Math.min(origin,target) && index<=Math.max(origin,target)
+    const finished = ended(day,start+step,now)
+    return <td key={day} className={index===origin?'origin':preview?'preview':''}>
+      <Slot date={day} start={start} entry={entries.get(key(day,start))}
+        finished={finished} change={change} selecting={!!source} onCopy={setSource}/>
+      {source && <button className="destination"
+        aria-label={'Copy through '+dateLabel.format(asDate(day))+' '+timeLabel(start)}
+        disabled={!source.text && !finished}
+        onPointerEnter={() => setTarget(index)} onFocus={() => setTarget(index)}
+        onClick={() => fill(index)}/>}
     </td>
   }
 
@@ -126,7 +189,6 @@ export default function App() {
           <button onClick={() => {setSelected(today); if(view==='Dates') setRange({from:today,to:today})}}>Today</button>
           <button aria-label="Next period" onClick={() => move(1)}><ChevronRight size={18}/></button>
         </div>
-        <label className="toggle"><input type="checkbox" checked={half} onChange={e => setHalf(e.target.checked)}/>30 min slots</label>
         <label className="picker"><CalendarDays size={17}/>
           <select aria-label="View" value={view} onChange={e => {
             const next = e.target.value as View
@@ -152,7 +214,7 @@ export default function App() {
         </div>)}
       </section>
       {ready && <div className="grid" role="region" aria-label="Time log" tabIndex={0} ref={grid}>
-        <table style={{minWidth: 82 + days.length*178}}>
+        <table onPointerLeave={() => setTarget(undefined)} style={{minWidth: 82 + days.length*178}}>
           <caption className="sr">Time slots for {title(days)}</caption>
           <thead><tr><th scope="col"><div><Clock3 size={15}/>Time</div></th>
             {days.map(day => <th key={day} scope="col" className={day===today?'today':''}>
@@ -164,10 +226,18 @@ export default function App() {
               </div>
             </th>)}
           </tr></thead>
-          <tbody>{Array.from({length:1440/step},(_,i) =>
+          <tbody>{Array.from({length:perDay},(_,i) =>
             <tr key={i*step}><th scope="row">{timeLabel(i*step)}</th>{days.map(day => cell(day,i*step))}</tr>)}
           </tbody>
         </table>
+      </div>}
+      {source ? <div className="copy-bar">
+        <span role="status">Copy from {dateLabel.format(asDate(source.date))} {timeLabel(source.start)} · Choose the last slot{target!==undefined && origin!==undefined && ` (${(Math.abs(target-origin)+1)/2} h)`}</span>
+        <button onClick={() => setSource(undefined)}><X size={16} aria-hidden="true"/>Cancel</button>
+      </div> : undo && <div className="copy-bar">
+        <span role="status">Copied to {undo.ids.length} {undo.ids.length===1?'slot':'slots'}</span>
+        <button onClick={() => {commit(undo.before,undo.ids); setUndo(undefined)}}><Undo2 size={16} aria-hidden="true"/>Undo</button>
+        <button onClick={() => setUndo(undefined)}><Check size={16} aria-hidden="true"/>Done</button>
       </div>}
     </main>
   </>
