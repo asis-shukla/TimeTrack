@@ -47,17 +47,19 @@ select { appearance:none; padding:0 34px 0 39px }
 .totals span { display:grid; place-items:center; width:33px; height:33px; background:var(--accent); border-radius:50% }
 strong { margin-left:auto; font-weight:675; font-size:1.65rem; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
 strong small { font-size:1rem; font-weight:550 }
-.grid { flex:1; min-height:180px; overflow:auto; border:1px solid #dadcd4; background:white; border-radius:14px; box-shadow:0 2px 6px #29281006; scroll-padding:55px 0 0 96px }
+.grid { flex:1; min-height:180px; overflow:auto; border:1px solid #dadcd4; background:white; border-radius:14px; box-shadow:0 2px 6px #29281006; scroll-padding:68px 0 0 96px }
 table { border-spacing:0; width:100%; table-layout:fixed }
 th,td { padding:0; border-bottom:1px solid var(--line); border-right:1px solid var(--line) }
 tr>:last-child { border-right:none }
 th { background:#f4f5f0; position:sticky; font-weight:600 }
-thead th { top:0; z-index:2 }
-thead div { justify-content:center; gap:8px; min-height:51px; flex-wrap:wrap }
+thead th { top:0; z-index:2; padding:10px 0 }
+thead div { justify-content:center; gap:8px; min-height:20px; flex-wrap:wrap }
+.daily-totals { margin-top:4px; font-size:.84rem; font-variant-numeric:tabular-nums }
+.daily-totals>span { color:var(--ink); white-space:nowrap }
 tr>th:first-child { width:96px; left:0; font-size:.9rem; color:#61665d }
 thead th:first-child { z-index:3 }
 .today { background:#fff5d2; box-shadow:inset 0 3px var(--amber) }
-.today span { border-radius:6px; background:var(--amber); font-size:.75rem; padding:3px 7px }
+.today-badge { border-radius:6px; background:var(--amber); font-size:.75rem; padding:3px 7px }
 tbody th { background:#fafbf8; font-weight:500; vertical-align:top; padding-top:15px; z-index:1 }
 td { vertical-align:top; height:1px }
 .slot { display:flex; background:var(--soft,white); min-height:84px; height:100%; position:relative }

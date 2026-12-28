@@ -71,3 +71,15 @@ test('narrow screen starts on today', async ({page})=>{
   await page.screenshot({path:'test-results/mobile.png'})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375)
 })
+
+test('day headers track each date independently across slot sizes', async ({page})=>{
+  const totals = page.locator('thead .daily-totals')
+  const cells = page.locator('tbody tr').nth(6).locator('td')
+  await cells.nth(0).getByTitle('Used').click()
+  await cells.nth(1).getByTitle('Wasted').click()
+  await page.getByRole('checkbox').check()
+  await page.locator('tbody tr').nth(13).locator('td').first().getByTitle('Neutral').click()
+  await expect(totals.nth(0).locator(':scope > span')).toHaveText(['Used 0.5h','Wasted 0h','Neutral 0.5h'])
+  await expect(totals.nth(1).locator('.wasted')).toHaveText('Wasted 1h')
+  await expect(totals.nth(2).locator('.used')).toHaveText('Used 0h')
+})

@@ -89,8 +89,12 @@ export default function App() {
     else setSelected(shift(selected,count))
   }
   const totals:Record<Status,number> = {used:0,wasted:0,neutral:0}
+  const daily = Object.fromEntries(days.map(day => [day,{...totals}]))
   for(const entry of entries.values()) {
-    if(entry.status && days.includes(entry.date)) totals[entry.status] += 0.5
+    if(entry.status && daily[entry.date]) {
+      daily[entry.date][entry.status] += 0.5
+      totals[entry.status] += 0.5
+    }
   }
 
   function cell(day:string,start:number) {
@@ -152,7 +156,12 @@ export default function App() {
           <caption className="sr">Time slots for {title(days)}</caption>
           <thead><tr><th scope="col"><div><Clock3 size={15}/>Time</div></th>
             {days.map(day => <th key={day} scope="col" className={day===today?'today':''}>
-              <div>{dateLabel.format(asDate(day))}{day===today && <span>Today</span>}</div>
+              <div>{dateLabel.format(asDate(day))}{day===today && <span className="today-badge">Today</span>}</div>
+              <div className="daily-totals">
+                {marks.map(({id,name}) => <span key={id} className={id} title={name}>
+                  {name[0]}<span className="sr">{name.slice(1)}</span> {daily[day][id]}h
+                </span>)}
+              </div>
             </th>)}
           </tr></thead>
           <tbody>{Array.from({length:1440/step},(_,i) =>
