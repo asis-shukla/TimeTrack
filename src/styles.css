@@ -39,7 +39,7 @@ select { appearance:none; padding:0 34px 0 39px }
 .neutral { --ink:#525e72; --soft:#edf0f5; --accent:#d6deeb }
 .totals { display:grid; grid-template-columns:repeat(3,1fr); gap:16px }
 .totals>div { border-radius:13px; background:var(--soft); gap:12px; padding:17px 21px; color:var(--ink); font-weight:600; font-size:1.05rem }
-.totals span { display:grid; place-items:center; width:33px; height:33px; background:var(--accent); border-radius:50% }
+.totals .mark-icon { display:grid; place-items:center; width:33px; height:33px; background:var(--accent); border-radius:50% }
 strong { margin-left:auto; font-weight:675; font-size:1.65rem; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
 strong small { font-size:1rem; font-weight:550 }
 .grid { flex:1; min-height:180px; overflow:auto; border:1px solid #dadcd4; background:white; border-radius:14px; box-shadow:0 2px 6px #29281006; scroll-padding:68px 0 0 96px }
@@ -81,7 +81,7 @@ textarea:focus { outline:0 }
   .nav button,.export { padding:0 10px }
   .totals { gap:6px }
   .totals>div { padding:10px; gap:5px; font-size:.87rem; flex-wrap:wrap; border-radius:10px }
-  .totals span { width:20px; height:20px }
+  .totals .mark-icon { width:20px; height:20px }
   .totals svg { width:13px }
   strong { width:100%; font-size:1.35rem }
   tr>th:first-child { width:75px; font-size:.81rem }
@@ -111,7 +111,7 @@ td { position:relative }
 .copy-bar { display:flex; gap:8px; align-items:center; justify-content:center; font-size:.95rem }
 .copy-bar button { flex-shrink:0 }
 
-.view-links,.back,.report-heading,.legend,.legend span { display:flex; align-items:center }
+.view-links,.back,.report-heading,.legend { display:flex; align-items:center }
 .view-links { margin-left:auto; gap:16px }
 main a { color:#343930; text-decoration:none; font-weight:550; line-height:38px }
 main a:hover,main a:focus-visible { text-decoration:underline; text-underline-offset:4px }
@@ -122,15 +122,24 @@ main a:hover,main a:focus-visible { text-decoration:underline; text-underline-of
 .report-panel:last-child { margin-bottom:24px }
 .report-heading { justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:.92rem }
 .report-heading h3 { margin:0; font-size:1.18rem; letter-spacing:-.025em }
-.legend { gap:16px }
-.legend span { gap:6px }
-.legend span::before,.day-group i { background:var(--ink) }
-.legend span::before { content:''; width:10px; height:10px; border-radius:3px }
+.legend { gap:6px; flex-wrap:wrap }
+.legend button { gap:6px; padding:0 12px; border-radius:20px; --fallback:#343930 }
+.legend button[aria-pressed=true] { background:var(--soft,#f1f2ed); border-color:var(--ink,var(--fallback)); font-weight:700 }
+.legend button:not(:first-child)::before,.day-group i { background:var(--ink) }
+.legend button:not(:first-child)::before { content:''; width:10px; height:10px; border-radius:3px }
+.comparison-note { font-size:.9rem; color:#62675e; margin-top:-6px }
+.totals>div:has(.change) { flex-wrap:wrap; row-gap:5px }
+.change { width:100%; text-align:right; font-size:.92rem; font-variant-numeric:tabular-nums }
+.better { color:#116442 }
+.worse { color:#ac3027 }
+.flat { color:#525e72 }
+.trend { position:absolute; inset:0; width:100%; height:100%; stroke:var(--ink); stroke-width:3; pointer-events:none }
+.day-group .point { position:absolute; width:11px; height:11px; border-radius:50%; transform:translateY(50%); box-shadow:0 0 0 2px white }
 .plot { display:flex; margin-top:28px; font-size:.85rem }
 .axis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; width:34px; padding-right:8px; line-height:0 }
-.axis,.bars { height:clamp(180px,30vh,310px) }
-.plot-scroll { flex:1; overflow:auto; padding-bottom:34px }
-.bars { display:flex; background:linear-gradient(to bottom,var(--line) 1px, transparent 1px) 0 0 / 100% 25%; box-shadow:0 1px var(--line) }
+.axis,.bars { height:480px }
+.plot-scroll { flex:1; overflow:auto; padding:8px 0 34px; margin-top:-8px }
+.bars { position:relative; display:flex; background:linear-gradient(to bottom,var(--line) 1px, transparent 1px) 0 0 / 100% calc(100% / 12); box-shadow:0 1px var(--line) }
 .day-group { background:none; border:0; height:100%; padding:0; font:inherit; position:relative; flex:1; display:flex; align-items:flex-end; justify-content:center; gap:3% }
 .day-group:hover,.day-group[aria-pressed=true] { background:#25291f0a }
 .day-group:focus-visible { outline-offset:-2px }
@@ -145,7 +154,10 @@ main a:hover,main a:focus-visible { text-decoration:underline; text-underline-of
 @media(max-width:760px) {
   .report-panel { padding:15px 10px }
   .averages strong { font-size:1.12rem }
-  .legend { gap:10px }
+  .legend { gap:4px }
+  .legend button { font-size:.87rem; padding:0 7px; gap:4px }
+  .axis,.bars { height:360px }
+  .change { text-align:left; font-size:.8rem }
   .plot { font-size:.78rem }
   .axis { width:29px }
   .view-links { gap:12px }

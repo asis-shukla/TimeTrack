@@ -22,10 +22,19 @@ export function summarize(entries:Entries, days:string[]) {
   return {totals,daily}
 }
 
-export function TimeTotals({totals}:{totals:Hours}) {
+function Change({id,delta}:{id:Status,delta:number}) {
+  const direction = id==='neutral' || !delta ? 'flat' :
+    (id==='used') === (delta>0) ? 'better' : 'worse'
+  return <small className={'change '+direction}>
+    {delta ? <><span className="sr">{delta>0?'Up':'Down'}</span><b aria-hidden="true">{delta>0?'↑':'↓'}</b> {Math.abs(delta)}h</> : 'No change'}
+  </small>
+}
+
+export function TimeTotals({totals,previous}:{totals:Hours,previous?:Hours}) {
   return <section aria-label="Time totals" className="totals">
     {marks.map(({id,name,Icon}) => <div key={id} className={id}>
-      <span><Icon size={18} strokeWidth={2.6}/></span>{name}<strong>{totals[id]} <small>h</small></strong>
+      <span className="mark-icon"><Icon size={18} strokeWidth={2.6}/></span>{name}<strong>{totals[id]} <small>h</small></strong>
+      {previous && <Change id={id} delta={totals[id]-previous[id]}/>}
     </div>)}
   </section>
 }
@@ -42,6 +51,14 @@ function periodRange(period:Period, day:string):Range {
   return {from,to:shift(from,6)}
 }
 
+function previousPeriod(period:Period, range:Range, length:number) {
+  return period==='Custom dates'
+    ? {from:shift(range.from,-length),to:shift(range.from,-1)}
+    : periodRange(period,shift(range.from,-1))
+}
+
+const hasMarks = (hours:Hours) => Object.values(hours).some(value=>value>0)
+
 function average(hours:number,count:number) {
   if (!count) return '—'
   const minutes = Math.round(hours*60/count)
@@ -53,16 +70,26 @@ export function Reports({entries,today,ready,navigate}:{
 }) {
   const [period,setPeriod] = useState<Period>('Week')
   const [range,setRange] = useState(() => periodRange('Week',today))
+  const [category,setCategory] = useState<Status | null>(null)
   const [inspected,inspect] = useState<string>()
   const {from,to} = range
   const days = daysFor('Dates',from,range)
   const count = days.filter(day => day<=today).length
   const {totals,daily} = summarize(entries,days)
-  const maximum = Math.max(...days.flatMap(day => Object.values(daily[day])))
-  const ceiling = maximum<=2 ? 2 : Math.ceil(maximum/4)*4
-  const describe = (day:string) => label.format(asDate(day))+' · '+marks.map(({id,name})=>name+' '+daily[day][id]+'h').join(' · ')
+  const hasData = hasMarks(totals)
+  const prior = previousPeriod(period,range,days.length)
+  const priorDays = daysFor('Dates',prior.from,prior)
+  if (to>today) priorDays.splice(count)
+  const baseline = summarize(entries,priorDays).totals
+  const compare = hasData && hasMarks(baseline)
+  const describe = (day:string) => label.format(asDate(day))+' · '+(day>today ? 'Future day' :
+    !hasMarks(daily[day]) ? 'No marked time' :
+    marks.filter(({id})=>!category || category===id).map(({id,name})=>name+' '+daily[day][id]+'h').join(' · '))
+  // Break the line across missing days instead of implying a drop to zero.
+  const points = days.map(day=>category && hasMarks(daily[day]) ? daily[day][category] : null)
   function move(direction:number) {
-    const next = shift(direction<0 ? from : to,direction)
+    if (direction<0) return setRange(prior)
+    const next = shift(to,1)
     const offset = direction*days.length
     setRange(period==='Custom dates' ? {from:shift(from,offset),to:shift(to,offset)} : periodRange(period,next))
   }
@@ -96,28 +123,45 @@ export function Reports({entries,today,ready,navigate}:{
       <span>Up to 31 days</span>
     </div> : <div className="period-label">{label.formatRange(asDate(from),asDate(to))}</div>}
     {ready && <>
-      <TimeTotals totals={totals}/>
+      <TimeTotals totals={totals} previous={compare ? baseline : undefined}/>
+      {hasData && <div className="comparison-note">{compare ?
+        'Compared with '+label.formatRange(asDate(prior.from),asDate(priorDays[priorDays.length-1])) :
+        'No marked time in the previous period to compare.'}</div>}
       <section className="report-panel" aria-label="Daily breakdown">
         <div className="report-heading"><h3>Daily breakdown</h3>
-          <div className="legend">{marks.map(({id,name})=><span key={id} className={id}>{name}</span>)}</div>
+          <div className="legend" role="group" aria-label="Chart category">
+            <button aria-pressed={!category} onClick={()=>setCategory(null)}>All</button>
+            {marks.map(({id,name})=><button key={id} className={id} aria-pressed={category===id}
+              onClick={()=>setCategory(id)}>{name}</button>)}
+          </div>
         </div>
-        {maximum===0 ? <p className="empty">No marked time for this period.</p> :
+        {!hasData ? <p className="empty">No marked time for this period.</p> :
           <div className="plot">
-            <div className="axis">{[4,3,2,1,0].map(n=><span key={n}>{ceiling*n/4}h</span>)}</div>
+            <div className="axis">{Array.from({length:13},(_,n)=><span key={n}>{24-n*2}h</span>)}</div>
             <div className="plot-scroll" tabIndex={0} role="region" aria-label="Hours by day">
               <div className="bars" style={{minWidth:days.length*36}}>
-                {days.map(day=>{
+                {category && <svg className={'trend '+category} aria-hidden="true"
+                  viewBox={`0 0 ${days.length} 24`} preserveAspectRatio="none">
+                  {points.map((value,i)=>{
+                    const next = points[i+1]
+                    return value!=null && next!=null && <line key={i} x1={i+0.5} y1={24-value}
+                      x2={i+1.5} y2={24-next} vectorEffect="non-scaling-stroke"/>
+                  })}
+                </svg>}
+                {days.map((day,index)=>{
                   const date = asDate(day)
                   return <button className="day-group" key={day} aria-label={describe(day)}
                     aria-pressed={inspected===day} onClick={()=>inspect(inspected===day ? undefined : day)}>
-                    {marks.map(({id})=><i key={id} className={id} style={{height:daily[day][id]/ceiling*100+'%'}}/>)}
+                    {category ? points[index]!=null &&
+                      <i className={'point '+category} style={{bottom:daily[day][category]/24*100+'%'}}/> :
+                      marks.map(({id})=><i key={id} className={id} style={{height:daily[day][id]/24*100+'%'}}/>)}
                     <span className={day===today?'current':''}>{days.length<=7 ? weekday.format(date) : date.getDate()}</span>
                   </button>
                 })}
               </div>
             </div>
           </div>}
-        {maximum>0 && inspected && daily[inspected] && <div className="day-detail" role="status">{describe(inspected)}</div>}
+        {hasData && inspected && daily[inspected] && <div className="day-detail" role="status">{describe(inspected)}</div>}
       </section>
       <section className="report-panel" aria-label="Daily averages">
         <div className="report-heading"><h3>Daily averages</h3>
