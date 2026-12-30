@@ -75,3 +75,66 @@ for (const width of [390,1280]) test('fixed scale, category trends and compariso
   await page.getByLabel('Previous period').click()
   await expect(page.locator('.change')).toHaveCount(0)
 })
+
+for (const touch of [false,true]) test('combined trends and day comparison '+(touch?'touch':'mouse'), async ({page,browser})=>{
+  const tab = touch ? await browser.newPage({hasTouch:true,viewport:{width:390,height:844},locale:'en-US'}) : page
+  await tab.clock.setFixedTime(new Date(2026,11,24,12,15))
+  await tab.goto('/')
+  await expect(tab.locator('.grid')).toBeVisible()
+  await tab.evaluate(async()=>{
+    const request = indexedDB.open('timetrack')
+    await new Promise<void>(resolve=>{
+      request.onsuccess=()=>{
+        const tx = request.result.transaction('entries','readwrite')
+        const store = tx.objectStore('entries')
+        for (const [index,hours] of [4,6,3,8,5,7,10,8,0,7,3].entries()) {
+          const date='2026-12-'+(14+index)
+          for (let i=0;i<Math.max(1,hours*2);i++) {
+            const start=i*30
+            store.put({id:date+'T'+start,date,start,text:'',status:hours?'used':'neutral'})
+          }
+        }
+        tx.oncomplete=()=>{request.result.close();resolve()}
+      }
+    })
+  })
+  await tab.goto('/reports')
+  await expect(tab.locator('.day-group')).toHaveCount(7)
+  await tab.getByRole('button',{name:'Used',exact:true}).click()
+  const toggle = tab.getByRole('checkbox')
+  await expect(toggle).toBeChecked()
+  await expect(tab.locator('.category-bar')).toHaveCount(4)
+  await expect(tab.locator('.trend.previous line')).toHaveCount(6)
+  await expect(tab.locator('.prior-point')).toHaveCount(7)
+  const day=tab.locator('.day-group').first()
+  if(touch) await day.tap()
+  else await day.hover()
+  const tip=tab.getByRole('tooltip')
+  await expect(tip).toContainText('8h')
+  await expect(tip).toContainText('4h')
+  await expect(tip).toContainText('+100%')
+  await tab.screenshot({path:'test-results/combined-'+touch+'.png',fullPage:true})
+  if(touch) await day.tap()
+  else await tab.mouse.move(0,0)
+  await expect(tip).toBeHidden()
+  await toggle.uncheck()
+  await expect(tab.locator('.trend.previous,.prior-point')).toHaveCount(0)
+  await day.click()
+  await expect(tip).not.toContainText('4h')
+  await day.press('Escape')
+  await expect(tip).toBeHidden()
+  await toggle.check()
+  await tab.getByRole('button',{name:'Neutral',exact:true}).click()
+  await tab.locator('.day-group').nth(1).click()
+  await expect(tip).toContainText('30m')
+  await expect(tip).not.toContainText('%')
+  await tab.keyboard.press('Tab')
+  await expect(tip).toContainText('Dec 23')
+  await tab.getByLabel('Report period').selectOption('Month')
+  await tab.locator('.day-group').last().click()
+  await expect(tip).toContainText('No matching date')
+  await tab.getByRole('button',{name:'All',exact:true}).click()
+  await expect(toggle).toHaveCount(0)
+  await expect(tab.locator('.day-group i')).toHaveCount(93)
+  if(touch) await tab.close()
+})

@@ -1,4 +1,4 @@
-import { useState, type MouseEventHandler } from 'react'
+import { useRef, useState, type MouseEventHandler } from 'react'
 import { ArrowLeft, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Minus, X } from 'lucide-react'
 import { asDate, daysFor, shift, type Range } from './dates'
 import type { Entries, Status } from './db'
@@ -65,13 +65,116 @@ function average(hours:number,count:number) {
   return minutes < 60 ? minutes+'m' : Math.floor(minutes/60)+'h'+(minutes%60 ? ' '+minutes%60+'m' : '')
 }
 
+type Point = number | null
+
+function Trend({values,previous=false}:{values:Point[],previous?:boolean}) {
+  return <svg className={previous?'trend previous':'trend'} aria-hidden="true"
+    viewBox={`0 0 ${values.length} 24`} preserveAspectRatio="none">
+    {values.map((value,i)=>{
+      const next = values[i+1]
+      return value!=null && next!=null && <line key={i} x1={i+0.5} y1={24-value}
+        x2={i+1.5} y2={24-next} vectorEffect="non-scaling-stroke"/>
+    })}
+  </svg>
+}
+
+function duration(hours:number) {
+  return [Math.floor(hours) ? Math.floor(hours)+'h' : '', hours%1 ? '30m' : ''].filter(Boolean).join(' ') || '0h'
+}
+
+function DayTooltip({category,day,current,priorDay,previous,today,x}:{
+  category:Status, day:string, current:Point, priorDay?:string, previous?:Point, today:string, x:number
+}) {
+  const delta = current!=null && previous!=null ? current-previous : null
+  const percent = delta!=null && previous ? Math.round(delta/previous*1000)/10 : null
+  const reading = (date:string,value:Point) => <div>
+    <span>{label.format(asDate(date))}</span>
+    <b>{value!=null ? duration(value) : date>today ? 'Future day' : 'Unmarked'}</b>
+  </div>
+  return <div className={'chart-tip day-detail '+category} role="tooltip" id="day-tip"
+    style={{left:`clamp(0px, ${x}px - 116px, 100% - 232px)`,top:(current ?? previous ?? 0)>12?'58%':'8%'}}>
+    <b>{marks.find(mark=>mark.id===category)?.name}</b>
+    {reading(day,current)}
+    {previous!==undefined && (priorDay ? reading(priorDay,previous) : <div>No matching date</div>)}
+    {delta!=null && <div className="difference">
+      <Change id={category} delta={delta}/>
+      {percent!=null && delta!==0 && <b>{percent>0?'+':''}{percent}%</b>}
+    </div>}
+  </div>
+}
+
+function DailyPlot({days,daily,today,category,priorDays,priorDaily,showPrevious}:{
+  days:string[], daily:Record<string,Hours>, today:string, category:Status|null,
+  priorDays:string[], priorDaily:Record<string,Hours>, showPrevious:boolean
+}) {
+  const [inspected,inspect] = useState<string>()
+  const [tip,setTip] = useState<{index:number,x:number}>()
+  const dismissTap = useRef(false)
+  const plot = useRef<HTMLDivElement>(null)
+  function reveal(button:HTMLButtonElement,index:number) {
+    const box = button.getBoundingClientRect()
+    setTip({index,x:box.left+box.width/2-plot.current!.getBoundingClientRect().left})
+  }
+  const describe = (day:string) => label.format(asDate(day))+' · '+(day>today ? 'Future day' :
+    !hasMarks(daily[day]) ? 'No marked time' :
+    marks.filter(({id})=>!category || category===id).map(({id,name})=>name+' '+daily[day][id]+'h').join(' · '))
+  // Align by day position. Missing dates and unmarked days break the line.
+  const value = (hours?:Hours) => category && hours && hasMarks(hours) ? hours[category] : null
+  const points = days.map(day=>value(daily[day]))
+  const previous = days.map((_,i)=>value(priorDaily[priorDays[i]]))
+  const overlay = category && showPrevious
+  return <>
+    <div className={'plot '+(category ?? '')} ref={plot}>
+      <div className="axis">{Array.from({length:13},(_,n)=><span key={n}>{24-n*2}h</span>)}</div>
+      <div className="plot-scroll" tabIndex={0} role="region" aria-label="Hours by day">
+        <div className="bars" style={{minWidth:days.length*36}}>
+          {overlay && <Trend values={previous} previous/>}
+          {category && <Trend values={points}/>}
+          {days.map((day,index)=>{
+            const date = asDate(day)
+            const current = points[index], past = previous[index]
+            const active = category ? tip?.index===index : inspected===day
+            return <button className="day-group" key={day} aria-label={describe(day)}
+              aria-pressed={active} aria-describedby={category && active?'day-tip':undefined}
+              onPointerDown={e=>{dismissTap.current = active && e.pointerType==='touch'}}
+              onPointerEnter={e=>{if(category && e.pointerType==='mouse') reveal(e.currentTarget,index)}}
+              onPointerLeave={e=>{if(e.pointerType==='mouse') setTip(undefined)}}
+              onFocus={e=>{if(category && e.currentTarget.matches(':focus-visible')) reveal(e.currentTarget,index)}}
+              onBlur={()=>setTip(undefined)}
+              onKeyDown={e=>{if(e.key==='Escape') setTip(undefined)}}
+              onClick={e=>{
+                if(!category) inspect(active ? undefined : day)
+                else if(e.detail && dismissTap.current) setTip(undefined)
+                else reveal(e.currentTarget,index)
+                dismissTap.current = false
+              }}>
+              {category ? <>
+                {current!=null && <>
+                  <i className="category-bar" style={{height:current/24*100+'%'}}/>
+                  <i className="point" style={{bottom:current/24*100+'%'}}/>
+                </>}
+                {overlay && past!=null && <i className={past===current ? "prior-point overlap" : "prior-point"} style={{bottom:past/24*100+'%'}}/>}
+              </> : marks.map(({id})=><i key={id} className={id} style={{height:daily[day][id]/24*100+'%'}}/>)}
+              <span className={day===today?'current':''}>{days.length<=7 ? weekday.format(date) : date.getDate()}</span>
+            </button>
+          })}
+        </div>
+      </div>
+      {category && tip && <DayTooltip category={category} today={today} x={tip.x}
+        day={days[tip.index]} current={points[tip.index]} priorDay={priorDays[tip.index]}
+        previous={overlay ? previous[tip.index] : undefined}/>}
+    </div>
+    {!category && inspected && <div className="day-detail" role="status">{describe(inspected)}</div>}
+  </>
+}
+
 export function Reports({entries,today,ready,navigate}:{
   entries:Entries, today:string, ready:boolean, navigate:MouseEventHandler<HTMLAnchorElement>
 }) {
   const [period,setPeriod] = useState<Period>('Week')
   const [range,setRange] = useState(() => periodRange('Week',today))
   const [category,setCategory] = useState<Status | null>(null)
-  const [inspected,inspect] = useState<string>()
+  const [showPrevious,setShowPrevious] = useState(true)
   const {from,to} = range
   const days = daysFor('Dates',from,range)
   const count = days.filter(day => day<=today).length
@@ -79,14 +182,12 @@ export function Reports({entries,today,ready,navigate}:{
   const hasData = hasMarks(totals)
   const prior = previousPeriod(period,range,days.length)
   const priorDays = daysFor('Dates',prior.from,prior)
-  if (to>today) priorDays.splice(count)
-  const baseline = summarize(entries,priorDays).totals
+  const {daily:priorDaily,totals:priorTotals} = summarize(entries,priorDays)
+  // Cards compare elapsed days only. The chart retains the full prior period.
+  const elapsed = to>today ? priorDays.slice(0,count) : priorDays
+  const baseline = elapsed===priorDays ? priorTotals : summarize(entries,elapsed).totals
   const compare = hasData && hasMarks(baseline)
-  const describe = (day:string) => label.format(asDate(day))+' · '+(day>today ? 'Future day' :
-    !hasMarks(daily[day]) ? 'No marked time' :
-    marks.filter(({id})=>!category || category===id).map(({id,name})=>name+' '+daily[day][id]+'h').join(' · '))
-  // Break the line across missing days instead of implying a drop to zero.
-  const points = days.map(day=>category && hasMarks(daily[day]) ? daily[day][category] : null)
+  const hasPrevious = priorDays.slice(0,days.length).some(day=>hasMarks(priorDaily[day]))
   function move(direction:number) {
     if (direction<0) return setRange(prior)
     const next = shift(to,1)
@@ -125,7 +226,7 @@ export function Reports({entries,today,ready,navigate}:{
     {ready && <>
       <TimeTotals totals={totals} previous={compare ? baseline : undefined}/>
       {hasData && <div className="comparison-note">{compare ?
-        'Compared with '+label.formatRange(asDate(prior.from),asDate(priorDays[priorDays.length-1])) :
+        'Compared with '+label.formatRange(asDate(prior.from),asDate(elapsed[elapsed.length-1])) :
         'No marked time in the previous period to compare.'}</div>}
       <section className="report-panel" aria-label="Daily breakdown">
         <div className="report-heading"><h3>Daily breakdown</h3>
@@ -135,33 +236,22 @@ export function Reports({entries,today,ready,navigate}:{
               onClick={()=>setCategory(id)}>{name}</button>)}
           </div>
         </div>
-        {!hasData ? <p className="empty">No marked time for this period.</p> :
-          <div className="plot">
-            <div className="axis">{Array.from({length:13},(_,n)=><span key={n}>{24-n*2}h</span>)}</div>
-            <div className="plot-scroll" tabIndex={0} role="region" aria-label="Hours by day">
-              <div className="bars" style={{minWidth:days.length*36}}>
-                {category && <svg className={'trend '+category} aria-hidden="true"
-                  viewBox={`0 0 ${days.length} 24`} preserveAspectRatio="none">
-                  {points.map((value,i)=>{
-                    const next = points[i+1]
-                    return value!=null && next!=null && <line key={i} x1={i+0.5} y1={24-value}
-                      x2={i+1.5} y2={24-next} vectorEffect="non-scaling-stroke"/>
-                  })}
-                </svg>}
-                {days.map((day,index)=>{
-                  const date = asDate(day)
-                  return <button className="day-group" key={day} aria-label={describe(day)}
-                    aria-pressed={inspected===day} onClick={()=>inspect(inspected===day ? undefined : day)}>
-                    {category ? points[index]!=null &&
-                      <i className={'point '+category} style={{bottom:daily[day][category]/24*100+'%'}}/> :
-                      marks.map(({id})=><i key={id} className={id} style={{height:daily[day][id]/24*100+'%'}}/>)}
-                    <span className={day===today?'current':''}>{days.length<=7 ? weekday.format(date) : date.getDate()}</span>
-                  </button>
-                })}
-              </div>
-            </div>
-          </div>}
-        {hasData && inspected && daily[inspected] && <div className="day-detail" role="status">{describe(inspected)}</div>}
+        {category && <div className={'trend-controls '+category}>
+          <label><input type="checkbox" checked={showPrevious}
+            onChange={e=>setShowPrevious(e.target.checked)}/>Compare with previous period</label>
+          <div className="trend-key">
+            <span>{label.formatRange(asDate(from),asDate(to))}</span>
+            {showPrevious && <span>{label.formatRange(asDate(prior.from),asDate(prior.to))}</span>}
+          </div>
+        </div>}
+        {category && showPrevious && !hasPrevious && hasData &&
+          <p className="trend-note">No previous marks for the matching dates.</p>}
+        {category && showPrevious && hasPrevious && !hasData &&
+          <p className="trend-note">Only the previous period has marked time.</p>}
+        {!hasData && !(category && showPrevious && hasPrevious) ?
+          <p className="empty">No marked time for this period.</p> :
+          <DailyPlot key={[from,to,category].join('/')} days={days} daily={daily} category={category}
+            today={today} priorDays={priorDays} priorDaily={priorDaily} showPrevious={showPrevious}/>}
       </section>
       <section className="report-panel" aria-label="Daily averages">
         <div className="report-heading"><h3>Daily averages</h3>
