@@ -1,5 +1,6 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Database, Download, Minus, Undo2, X } from 'lucide-react'
+import { memo, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Database, Download, Undo2, X } from 'lucide-react'
+import { Reports, TimeTotals, marks, summarize } from './Reports'
 import { asDate, daysFor, ended, localDay, shift, timeLabel, title, views, type View } from './dates'
 import { exportLog, key, openLog, save, type Entries, type Entry, type Status } from './db'
 
@@ -7,11 +8,6 @@ const step = 30
 // Count calendar slots independently of daylight saving changes.
 const perDay = 1440/step
 const slotNumber = (date:string,start:number) => Date.parse(date+'T00:00:00Z')/86400000*perDay + start/step
-const marks = [
-  {id:'used', name:'Used', Icon:Check},
-  {id:'wasted', name:'Wasted', Icon:X},
-  {id:'neutral', name:'Neutral', Icon:Minus}
-] as const
 const dateLabel = new Intl.DateTimeFormat(undefined, {weekday:'short', month:'short', day:'numeric'})
 const recent = (day:string) => ({from:shift(day,-6),to:day})
 type Change = (date:string,start:number,patch:Partial<Pick<Entry,'text'|'status'>>) => void
@@ -41,7 +37,27 @@ const Slot = memo(function Slot({date,start,entry,finished,change,selecting,onCo
   </div>
 })
 
+const onReports = () => location.pathname === '/reports' || location.pathname === '/reports/'
+
 export default function App() {
+  const [reports,setReports] = useState(onReports)
+  const scroll = useRef<{top:number,left:number}>()
+  function sync() {
+    const node = grid.current
+    if (node) scroll.current = {top:node.scrollTop,left:node.scrollLeft}
+    setReports(onReports())
+  }
+  useEffect(() => {
+    window.addEventListener('popstate',sync)
+    return () => window.removeEventListener('popstate',sync)
+  },[])
+  function navigate(event:MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    event.preventDefault()
+    history.pushState(null,'',event.currentTarget.href)
+    sync()
+    window.scrollTo(0,0)
+  }
   const [now,setNow] = useState(() => new Date())
   const today = localDay(now)
   const [view,setView] = useState<View>(() => window.innerWidth < 700 ? 'Today':'3 days')
@@ -84,8 +100,9 @@ export default function App() {
     const node = grid.current
     if (!node) return
     const rows = node.querySelectorAll('tbody tr')
-    node.scrollTop = rows[360/step].getBoundingClientRect().top - rows[0].getBoundingClientRect().top
-  },[ready])
+    node.scrollTop = scroll.current?.top ?? rows[360/step].getBoundingClientRect().top - rows[0].getBoundingClientRect().top
+    node.scrollLeft = scroll.current?.left ?? 0
+  },[ready,reports])
   useLayoutEffect(() => {
     setTarget(undefined)
     if(grid.current) grid.current.scrollLeft = 0
@@ -149,15 +166,7 @@ export default function App() {
     if (view==='Dates') setRange({from:shift(days[0],count),to:shift(days[days.length-1],count)})
     else setSelected(shift(selected,count))
   }
-  const totals:Record<Status,number> = {used:0,wasted:0,neutral:0}
-  const daily = Object.fromEntries(days.map(day => [day,{...totals}]))
-  for(const entry of entries.values()) {
-    if(entry.status && daily[entry.date]) {
-      daily[entry.date][entry.status] += 0.5
-      totals[entry.status] += 0.5
-    }
-  }
-
+  const {totals,daily} = useMemo(() => summarize(entries,days),[entries,days])
   function cell(day:string,start:number) {
     const index = slotNumber(day,start)
     const preview = origin!==undefined && target!==undefined &&
@@ -182,6 +191,7 @@ export default function App() {
     </div></header>
     <main>
       {error && <p role="alert">{error}</p>}
+      {reports ? <Reports entries={entries} today={today} ready={ready} navigate={navigate}/> : <>
       <div className="toolbar">
         <h2>{title(days)}</h2>
         <div className="nav">
@@ -189,6 +199,8 @@ export default function App() {
           <button onClick={() => {setSelected(today); if(view==='Dates') setRange({from:today,to:today})}}>Today</button>
           <button aria-label="Next period" onClick={() => move(1)}><ChevronRight size={18}/></button>
         </div>
+        <div className="view-links">
+        <a href="/reports" onClick={navigate}>Reports</a>
         <label className="picker"><CalendarDays size={17}/>
           <select aria-label="View" value={view} onChange={e => {
             const next = e.target.value as View
@@ -196,6 +208,7 @@ export default function App() {
             setView(next)
           }}>{views.map(v => <option key={v}>{v}</option>)}</select><ChevronDown size={16}/>
         </label>
+        </div>
       </div>
       {view==='Dates' && <div className="dates">
         <label>From <input type="date" value={range.from} onChange={e => {
@@ -208,11 +221,7 @@ export default function App() {
         }}/></label>
         {range.to > days[days.length-1] && <span>Showing the first 31 days</span>}
       </div>}
-      <section aria-label="Time totals" className="totals">
-        {marks.map(({id,name,Icon}) => <div key={id} className={id}>
-          <span><Icon size={18} strokeWidth={2.6}/></span>{name}<strong>{totals[id]} <small>h</small></strong>
-        </div>)}
-      </section>
+      <TimeTotals totals={totals}/>
       {ready && <div className="grid" role="region" aria-label="Time log" tabIndex={0} ref={grid}>
         <table onPointerLeave={() => setTarget(undefined)} style={{minWidth: 82 + days.length*178}}>
           <caption className="sr">Time slots for {title(days)}</caption>
@@ -239,6 +248,7 @@ export default function App() {
         <button onClick={() => {commit(undo.before,undo.ids); setUndo(undefined)}}><Undo2 size={16} aria-hidden="true"/>Undo</button>
         <button onClick={() => setUndo(undefined)}><Check size={16} aria-hidden="true"/>Done</button>
       </div>}
+      </>}
     </main>
   </>
 }

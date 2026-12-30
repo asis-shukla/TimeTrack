@@ -110,3 +110,43 @@ td { position:relative }
 .slot :disabled { opacity:1 }
 .copy-bar { display:flex; gap:8px; align-items:center; justify-content:center; font-size:.95rem }
 .copy-bar button { flex-shrink:0 }
+
+.view-links,.back,.report-heading,.legend,.legend span { display:flex; align-items:center }
+.view-links { margin-left:auto; gap:16px }
+main a { color:#343930; text-decoration:none; font-weight:550; line-height:38px }
+main a:hover,main a:focus-visible { text-decoration:underline; text-underline-offset:4px }
+.back { gap:6px; align-self:flex-start }
+.period-label,.back { margin-bottom:-8px }
+.period-label,.report-heading>span,.axis,.day-group span { color:#62675e }
+.report-panel { background:white; padding:22px; border:1px solid var(--line); border-radius:14px }
+.report-panel:last-child { margin-bottom:24px }
+.report-heading { justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:.92rem }
+.report-heading h3 { margin:0; font-size:1.18rem; letter-spacing:-.025em }
+.legend { gap:16px }
+.legend span { gap:6px }
+.legend span::before,.day-group i { background:var(--ink) }
+.legend span::before { content:''; width:10px; height:10px; border-radius:3px }
+.plot { display:flex; margin-top:28px; font-size:.85rem }
+.axis { display:flex; flex-direction:column; justify-content:space-between; text-align:right; width:34px; padding-right:8px; line-height:0 }
+.axis,.bars { height:clamp(180px,30vh,310px) }
+.plot-scroll { flex:1; overflow:auto; padding-bottom:34px }
+.bars { display:flex; background:linear-gradient(to bottom,var(--line) 1px, transparent 1px) 0 0 / 100% 25%; box-shadow:0 1px var(--line) }
+.day-group { background:none; border:0; height:100%; padding:0; font:inherit; position:relative; flex:1; display:flex; align-items:flex-end; justify-content:center; gap:3% }
+.day-group:hover,.day-group[aria-pressed=true] { background:#25291f0a }
+.day-group:focus-visible { outline-offset:-2px }
+.day-detail { margin-top:12px; text-align:center; font-size:.92rem; line-height:1.6 }
+.day-group i { width:21%; max-width:32px; border-radius:4px 4px 0 0 }
+.day-group span { position:absolute; top:calc(100% + 10px) }
+.day-group .current { font-weight:750; color:#22241f; text-decoration:underline 3px var(--amber); text-underline-offset:4px }
+.empty { text-align:center; color:#62675e; padding:48px 0 }
+.averages { display:grid; grid-template-columns:repeat(3,1fr); margin-top:20px }
+.averages>div { color:var(--ink); font-weight:550 }
+.averages strong { display:block; margin-top:5px; font-size:1.45rem }
+@media(max-width:760px) {
+  .report-panel { padding:15px 10px }
+  .averages strong { font-size:1.12rem }
+  .legend { gap:10px }
+  .plot { font-size:.78rem }
+  .axis { width:29px }
+  .view-links { gap:12px }
+}

@@ -1,0 +1,41 @@
+import { test,expect } from '@playwright/test'
+
+for (const width of [390,1280]) test('reports and tracker navigation at '+width,async ({page})=>{
+  await page.setViewportSize({width,height:844})
+  await page.clock.setFixedTime(new Date(2026,11,24,12,15))
+  await page.goto('/')
+  await page.getByLabel('View').selectOption('Today')
+  for(const [index,name] of ['Used','Wasted','Neutral'].entries()){
+    await page.locator('tbody tr').nth(12+index).getByTitle(name).click()
+  }
+  await page.getByLabel('View').selectOption('3 days')
+  const grid = page.locator('.grid')
+  const position = await grid.evaluate(el=>{
+    el.scrollTo(100,400)
+    return [el.scrollLeft,el.scrollTop]
+  })
+  await page.getByRole('link',{name:'Reports'}).click()
+  await expect(page).toHaveURL(/\/reports$/)
+  await expect(page.locator('.day-group')).toHaveCount(7)
+  await expect(page.locator('.day-group i')).toHaveCount(21)
+  await expect(page.locator('.totals strong')).toHaveText(['0.5 h','0.5 h','0.5 h'])
+  await expect(page.locator('.averages strong')).toHaveText(['8m','8m','8m'])
+  await page.locator('.day-group').nth(3).click()
+  await expect(page.locator('.day-detail')).toContainText('Used 0.5h · Wasted 0.5h · Neutral 0.5h')
+  await page.getByLabel('Report period').selectOption('Month')
+  await expect(page.locator('.day-group')).toHaveCount(31)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+  await page.getByLabel('Previous period').click()
+  await expect(page.getByText('No marked time for this period.')).toBeVisible()
+  await page.getByLabel('Report period').selectOption('Custom dates')
+  await page.getByLabel('From',{exact:true}).fill('2026-12-24')
+  await expect(page.locator('.averages strong')).toHaveText(['30m','30m','30m'])
+  await page.getByText('Back to tracker').click()
+  await expect(page.getByLabel('View')).toHaveValue('3 days')
+  expect(await grid.evaluate(el=>[el.scrollLeft,el.scrollTop])).toEqual(position)
+  await page.goBack()
+  await expect(page.locator('.day-group')).toHaveCount(7)
+  await page.reload()
+  await expect(page.locator('.day-group')).toHaveCount(7)
+  await page.screenshot({path:'test-results/reports-'+width+'.png',fullPage:true})
+})
