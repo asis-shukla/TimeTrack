@@ -8,6 +8,12 @@ To repeat a note and mark, select the copy icon in a filled slot, then select th
 
 Each populated half-hour has its own record, whether typed or copied. Entries autosave in IndexedDB in the current browser profile and origin. Changing browser, hostname or port gives you separate data. Avoid editing in two tabs at once. Clearing site data deletes the entries. Export JSON downloads every saved date, including dates outside the current view. There is no import feature.
 
+## Meal Track
+
+Open the menu at the top left and select Meal Track, or visit `/meals`. Each local day has twelve two-hour windows, starting at midnight. The current window is highlighted. Each window has one food note and one optional Healthy, Mixed or Unhealthy rating for the entire window. Select the same rating again to remove it. Clearing the text removes the entry.
+
+Use No food on an empty window to distinguish it from one you haven't logged. Select it again to clear it, or type food to replace it. The two trackers keep separate date selections during navigation. Export JSON downloads all dates for the active tracker only. Meal data is saved locally in the separate `meals` store in version 3 of the existing database. The upgrade preserves time entries and moves each existing three-hour meal record to the two-hour window fully contained within it (for example, 3–6 AM becomes 4–6 AM). Notes, ratings and No food selections are preserved once each; the remaining windows stay unlogged because exact eating times were not recorded.
+
 ## Build and test
 
 - `npm run build` checks TypeScript and writes the production app to `dist/`.

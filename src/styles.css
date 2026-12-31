@@ -185,3 +185,46 @@ main a:hover,main a:focus-visible { text-decoration:underline; text-underline-of
 .chart-tip>div { display:flex; justify-content:space-between; gap:8px; margin-top:4px }
 .chart-tip .difference { border-top:1px solid var(--line); padding-top:5px; margin-top:7px }
 .chart-tip .change { text-align:left; font-size:inherit }
+
+.icon-button { width:38px; padding:0; border:none; background:transparent }
+.drawer { margin:0; border:0; padding:0; height:100dvh; max-height:none; width:min(300px,86vw); color:inherit }
+.drawer::backdrop { background:#161d2266 }
+.drawer nav { padding:18px; min-height:100% }
+.drawer nav div,.drawer a { display:flex; align-items:center; gap:12px; padding:0 12px; font-weight:600 }
+.drawer nav div { justify-content:space-between; margin-bottom:18px; font-size:1.2rem; padding-right:0 }
+.drawer a { min-height:48px; border-radius:10px; text-decoration:none; color:inherit; margin-bottom:5px }
+.drawer a:hover { background:#f4f5f0 }
+.drawer a[aria-current] { background:#fff3c9; color:#654600 }
+@media(prefers-reduced-motion:no-preference) {
+  .drawer[open] { animation:slide-in .18s ease-out }
+  @keyframes slide-in { from { transform:translateX(-100%) } }
+}
+.meal-grid { scroll-padding-top:45px }
+.meal-grid table { height:100% }
+.meal-grid tr>th:first-child { width:110px; line-height:1.55 }
+.meal-grid tbody th span { display:block; white-space:nowrap }
+.meal-grid td { background:white }
+.meal-grid td[data-mark="healthy"] { background:#e5f6ed }
+.meal-grid td[data-mark="mixed"] { background:#fff3cd }
+.meal-grid td[data-mark="unhealthy"] { background:#ffede9 }
+.meal-grid td[data-mark="no-food"] { background:#edf0f5 }
+.meal-grid td[aria-current=time] { box-shadow:inset 3px 0 var(--amber) }
+.meal-slot { display:flex; flex-direction:column; min-height:72px; height:100%; padding:3px 9px 6px }
+.meal-slot:focus-within { box-shadow:inset 0 0 0 2px #dc9b09 }
+.meal-slot textarea { field-sizing:content; width:100%; padding:6px 3px; min-height:35px; overflow-wrap:anywhere }
+.meal-slot textarea::placeholder { color:#777b72 }
+.meal-actions { display:flex; flex-wrap:wrap; gap:3px }
+.meal-actions button { height:26px; font-size:.82rem; padding:0 7px; gap:4px; border:none; background:transparent; color:#62675e; text-transform:capitalize; --tone:#535d6b }
+.meal-actions .healthy { --tone:#137655 }
+.meal-actions .mixed { --tone:#865300 }
+.meal-actions .unhealthy { --tone:#b23c31 }
+.meal-actions button:hover { background:#eff0ea }
+.meal-actions button[aria-pressed=true] { background:var(--tone); color:white }
+@media(max-width:760px) {
+  .meal-grid tr>th:first-child { width:82px }
+  .meal-actions button { height:34px; padding:0 5px }
+  .bar { gap:5px }
+}
+@media(max-width:365px) {
+  .bar h1 svg,.bar h1 img,.export svg { display:none }
+}

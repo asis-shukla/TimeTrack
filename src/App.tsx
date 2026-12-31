@@ -1,15 +1,17 @@
+import { DateToolbar, usePeriod } from './DateToolbar'
+import { NavigationDrawer } from './NavigationDrawer'
+import { MealTrack } from './MealTrack'
 import { memo, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, Database, Download, Undo2, X } from 'lucide-react'
+import { Utensils, Check, Clock3, Copy, Database, Download, Undo2, X } from 'lucide-react'
 import { Reports, TimeTotals, marks, summarize } from './Reports'
-import { asDate, daysFor, ended, localDay, shift, timeLabel, title, views, type View } from './dates'
-import { exportLog, key, openLog, save, type Entries, type Entry, type Status } from './db'
+import { asDate, ended, localDay, shift, timeLabel, title } from './dates'
+import { exportLog, exportMeals, key, openLog, save, type Meals, type Meal, type Entries, type Entry, type Status } from './db'
 
 const step = 30
 // Count calendar slots independently of daylight saving changes.
 const perDay = 1440/step
 const slotNumber = (date:string,start:number) => Date.parse(date+'T00:00:00Z')/86400000*perDay + start/step
 const dateLabel = new Intl.DateTimeFormat(undefined, {weekday:'short', month:'short', day:'numeric'})
-const recent = (day:string) => ({from:shift(day,-6),to:day})
 type Change = (date:string,start:number,patch:Partial<Pick<Entry,'text'|'status'>>) => void
 
 function slotEntry(date:string,start:number,text:string,status?:Status):Entry {
@@ -37,32 +39,39 @@ const Slot = memo(function Slot({date,start,entry,finished,change,selecting,onCo
   </div>
 })
 
-const onReports = () => location.pathname === '/reports' || location.pathname === '/reports/'
+function currentPage() {
+  const path = location.pathname.replace(/\/$/,'')
+  return path === '/reports' ? 'reports' : path === '/meals' ? 'meals' : 'time'
+}
 
 export default function App() {
-  const [reports,setReports] = useState(onReports)
-  const scroll = useRef<{top:number,left:number}>()
+  const [page,setPage] = useState(currentPage)
+  const isMeals = page === 'meals'
+  const scroll = useRef(new Map<string,{top:number,left:number}>())
   function sync() {
     const node = grid.current
-    if (node) scroll.current = {top:node.scrollTop,left:node.scrollLeft}
-    setReports(onReports())
+    if (node) scroll.current.set(page,{top:node.scrollTop,left:node.scrollLeft})
+    setSource(undefined)
+    setPage(currentPage())
   }
   useEffect(() => {
     window.addEventListener('popstate',sync)
     return () => window.removeEventListener('popstate',sync)
-  },[])
+  },[page])
   function navigate(event:MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
+    if (event.currentTarget.pathname === location.pathname) return
     history.pushState(null,'',event.currentTarget.href)
     sync()
     window.scrollTo(0,0)
   }
   const [now,setNow] = useState(() => new Date())
   const today = localDay(now)
-  const [view,setView] = useState<View>(() => window.innerWidth < 700 ? 'Today':'3 days')
-  const [selected,setSelected] = useState(today)
-  const [range,setRange] = useState(() => recent(today))
+  const timePeriod = usePeriod(today)
+  const mealPeriod = usePeriod(today)
+  const {days} = timePeriod
+  const [meals,setMeals] = useState<Meals>(new Map())
   const [entries,setEntries] = useState<Entries>(new Map())
   const [source,setSource] = useState<Entry>()
   const [target,setTarget] = useState<number>()
@@ -83,13 +92,13 @@ export default function App() {
   const grid = useRef<HTMLDivElement>(null)
   const db = useRef<IDBDatabase>()
   const latest = useRef(entries)
-  const days = useMemo(() => daysFor(view,selected,range),[view,selected,range])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()),30000)
     openLog().then(result => {
       db.current = result.db
       latest.current = result.entries
+      setMeals(result.meals)
       setEntries(result.entries)
       setReady(true)
     }).catch(() => setError('Could not open browser storage. Allow site data, then reload.'))
@@ -99,22 +108,36 @@ export default function App() {
   useLayoutEffect(() => {
     const node = grid.current
     if (!node) return
+    const position = scroll.current.get(page)
     const rows = node.querySelectorAll('tbody tr')
-    node.scrollTop = scroll.current?.top ?? rows[360/step].getBoundingClientRect().top - rows[0].getBoundingClientRect().top
-    node.scrollLeft = scroll.current?.left ?? 0
-  },[ready,reports])
+    node.scrollTop = position?.top ?? (isMeals ? 0 :
+      rows[360/step].getBoundingClientRect().top - rows[0].getBoundingClientRect().top)
+    node.scrollLeft = position?.left ?? 0
+  },[ready,page])
   useLayoutEffect(() => {
     setTarget(undefined)
     if(grid.current) grid.current.scrollLeft = 0
-  },[days])
+  },[days,mealPeriod.days])
   useLayoutEffect(() => { if (!source) setTarget(undefined) },[source])
 
   function commit(next:Entries,ids:string[]) {
     latest.current = next
     setEntries(next)
+    persist('entries',next,ids)
+  }
+
+  function changeMeal(meal:Meal) {
+    const next = new Map(meals)
+    if (meal.text || meal.noFood) next.set(meal.id,meal)
+    else next.delete(meal.id)
+    setMeals(next)
+    persist('meals',next,[meal.id])
+  }
+
+  function persist(store:'entries'|'meals',next:Entries|Meals,ids:string[]) {
     setPending(n => n+1)
-    save(db.current!,next,ids)
-      .catch(() => setError('Your last change was not saved. Export your data, then reload.'))
+    save(db.current!,store,next,ids)
+      .catch(() => setError(`A change in ${store==='meals'?'Meal Track':'Time Track'} was not saved. Export that tracker before reloading.`))
       .finally(() => setPending(n => n-1))
   }
 
@@ -161,11 +184,6 @@ export default function App() {
     }
   }
 
-  function move(direction:number) {
-    const count = direction * (view==='Work week' ? 7 : days.length)
-    if (view==='Dates') setRange({from:shift(days[0],count),to:shift(days[days.length-1],count)})
-    else setSelected(shift(selected,count))
-  }
   const {totals,daily} = useMemo(() => summarize(entries,days),[entries,days])
   function cell(day:string,start:number) {
     const index = slotNumber(day,start)
@@ -185,42 +203,18 @@ export default function App() {
 
   return <>
     <header><div className="bar">
-      <h1><img src="/clock.svg" width="36" height="36" alt=""/>TimeTrack</h1>
+      <NavigationDrawer key={page} meals={isMeals} navigate={navigate}/>
+      {isMeals ? <h1><Utensils size={26}/>Meal Track</h1> : <h1><img src="/clock.svg" width="36" height="36" alt=""/>TimeTrack</h1>}
       <span className="saving"><Database size={15}/>{error ? 'Storage error' : !ready ? 'Opening…' : pending ? 'Saving…' : 'Saved locally'}</span>
-      <button className="export" disabled={!ready} onClick={() => exportLog(entries)}><Download size={16}/>Export JSON</button>
+      <button className="export" disabled={!ready} onClick={() => isMeals ? exportMeals(meals) : exportLog(entries)}><Download size={16}/>Export JSON</button>
     </div></header>
     <main>
       {error && <p role="alert">{error}</p>}
-      {reports ? <Reports entries={entries} today={today} ready={ready} navigate={navigate}/> : <>
-      <div className="toolbar">
-        <h2>{title(days)}</h2>
-        <div className="nav">
-          <button aria-label="Previous period" onClick={() => move(-1)}><ChevronLeft size={18}/></button>
-          <button onClick={() => {setSelected(today); if(view==='Dates') setRange({from:today,to:today})}}>Today</button>
-          <button aria-label="Next period" onClick={() => move(1)}><ChevronRight size={18}/></button>
-        </div>
-        <div className="view-links">
-        <a href="/reports" onClick={navigate}>Reports</a>
-        <label className="picker"><CalendarDays size={17}/>
-          <select aria-label="View" value={view} onChange={e => {
-            const next = e.target.value as View
-            if(next==='Dates') setRange(recent(today))
-            setView(next)
-          }}>{views.map(v => <option key={v}>{v}</option>)}</select><ChevronDown size={16}/>
-        </label>
-        </div>
-      </div>
-      {view==='Dates' && <div className="dates">
-        <label>From <input type="date" value={range.from} onChange={e => {
-          const from = e.target.value
-          if(from) setRange({from,to:from>range.to ? from : range.to})
-        }}/></label>
-        <label>To <input type="date" min={range.from} value={range.to} onChange={e => {
-          const to = e.target.value
-          if(to>=range.from) setRange({...range,to})
-        }}/></label>
-        {range.to > days[days.length-1] && <span>Showing the first 31 days</span>}
-      </div>}
+      {page === "reports" ? <Reports entries={entries} today={today} ready={ready} navigate={navigate}/> : <>
+      <DateToolbar period={isMeals ? mealPeriod : timePeriod}>
+        {!isMeals && <a href="/reports" onClick={navigate}>Reports</a>}
+      </DateToolbar>
+      {isMeals ? ready && <MealTrack grid={grid} days={mealPeriod.days} now={now} meals={meals} change={changeMeal}/> : <>
       <TimeTotals totals={totals}/>
       {ready && <div className="grid" role="region" aria-label="Time log" tabIndex={0} ref={grid}>
         <table onPointerLeave={() => setTarget(undefined)} style={{minWidth: 82 + days.length*178}}>
@@ -248,6 +242,7 @@ export default function App() {
         <button onClick={() => {commit(undo.before,undo.ids); setUndo(undefined)}}><Undo2 size={16} aria-hidden="true"/>Undo</button>
         <button onClick={() => setUndo(undefined)}><Check size={16} aria-hidden="true"/>Done</button>
       </div>}
+      </>}
       </>}
     </main>
   </>
