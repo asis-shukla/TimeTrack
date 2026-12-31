@@ -14,7 +14,7 @@ export function usePeriod(today:string) {
     if (view==='Dates') setRange({from:shift(days[0],count),to:shift(days[days.length-1],count)})
     else setSelected(shift(selected,count))
   }
-  return {today,days,move,view,setView,setSelected,range,setRange}
+  return {today,selected,days,move,view,setView,setSelected,range,setRange}
 }
 
 export function DateToolbar({period,children}:{period:ReturnType<typeof usePeriod>, children?:ReactNode}) {

@@ -1,5 +1,6 @@
 import { DateToolbar, usePeriod } from './DateToolbar'
 import { NavigationDrawer } from './NavigationDrawer'
+import { MealReports } from './MealReports'
 import { MealTrack } from './MealTrack'
 import { memo, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Utensils, Check, Clock3, Copy, Database, Download, Undo2, X } from 'lucide-react'
@@ -41,12 +42,20 @@ const Slot = memo(function Slot({date,start,entry,finished,change,selecting,onCo
 
 function currentPage() {
   const path = location.pathname.replace(/\/$/,'')
+  if(path==='/meals/reports') return 'mealReports'
+  if(path==='/meals' && history.state?.mealEdit) return 'mealEdit'
   return path === '/reports' ? 'reports' : path === '/meals' ? 'meals' : 'time'
 }
 
 export default function App() {
   const [page,setPage] = useState(currentPage)
-  const isMeals = page === 'meals'
+  const isMeals = page === 'meals' || page==='mealReports' || page==='mealEdit'
+  const edit = page==='mealEdit' ? history.state.mealEdit : null
+  function editMeal(day:string,start:number) {
+    history.pushState({mealEdit:{day,start}},'', '/meals')
+    sync()
+    window.scrollTo(0,0)
+  }
   const scroll = useRef(new Map<string,{top:number,left:number}>())
   function sync() {
     const node = grid.current
@@ -108,6 +117,12 @@ export default function App() {
   useLayoutEffect(() => {
     const node = grid.current
     if (!node) return
+    if(edit) {
+      const input = node.querySelector<HTMLTextAreaElement>(`[data-slot="${key(edit.day,edit.start)}"] textarea`)
+      input?.focus({preventScroll:true})
+      input?.scrollIntoView({block:'center'})
+      return
+    }
     const position = scroll.current.get(page)
     const rows = node.querySelectorAll('tbody tr')
     node.scrollTop = position?.top ?? (isMeals ? 0 :
@@ -210,11 +225,14 @@ export default function App() {
     </div></header>
     <main>
       {error && <p role="alert">{error}</p>}
-      {page === "reports" ? <Reports entries={entries} today={today} ready={ready} navigate={navigate}/> : <>
+      {page==='mealReports' ? ready && <MealReports meals={meals} now={now} navigate={navigate}
+        anchor={mealPeriod.view==='Dates'?mealPeriod.days.at(-1)!:mealPeriod.selected} edit={editMeal}/> :
+      page === "reports" ? <Reports entries={entries} today={today} ready={ready} navigate={navigate}/> : <>
+      {edit ? <button className="back" onClick={()=>history.back()}>Back to reports</button> :
       <DateToolbar period={isMeals ? mealPeriod : timePeriod}>
-        {!isMeals && <a href="/reports" onClick={navigate}>Reports</a>}
-      </DateToolbar>
-      {isMeals ? ready && <MealTrack grid={grid} days={mealPeriod.days} now={now} meals={meals} change={changeMeal}/> : <>
+        <a href={isMeals?"/meals/reports":"/reports"} onClick={navigate}>Reports</a>
+      </DateToolbar>}
+      {isMeals ? ready && <MealTrack grid={grid} days={edit?[edit.day]:mealPeriod.days} now={now} meals={meals} change={changeMeal}/> : <>
       <TimeTotals totals={totals}/>
       {ready && <div className="grid" role="region" aria-label="Time log" tabIndex={0} ref={grid}>
         <table onPointerLeave={() => setTarget(undefined)} style={{minWidth: 82 + days.length*178}}>

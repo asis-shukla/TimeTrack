@@ -52,7 +52,7 @@ export function MealTrack({grid,days,now,meals,change}:{
             const id = key(day,start)
             const meal = meals.get(id)
             const current = day===today && minutes>=start && minutes<start+mealStep
-            return <td key={day} data-mark={meal?.noFood ? 'no-food' : meal?.quality}
+            return <td key={day} data-slot={id} data-mark={meal?.noFood ? 'no-food' : meal?.quality}
               aria-current={current?'time':undefined}>
               <MealSlot meal={meal ?? {id,date:day,start,text:''}}
                 label={label+' '+from+' – '+to} change={change}/>
